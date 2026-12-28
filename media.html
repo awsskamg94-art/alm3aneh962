@@ -1,0 +1,69 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الأرشيف | ALM3ANEH 962</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="page">
+  <div class="bg-noise"></div>
+  <div class="bg-vignette"></div>
+  <div class="bg-embers" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+
+  <div id="siteHeader"></div>
+
+  <main class="page-enter">
+    <section class="subhero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="مسار التصفح">
+          <a href="index.html">الرئيسية</a><span class="bc-dot">◆</span><span>الأرشيف</span>
+        </nav>
+        <p class="section-index">03 / الأرشيف</p>
+        <h1 class="subhero-title">أرشيف <span class="gold">المرئيات والصوتيات</span></h1>
+        <p class="subhero-desc">كل ما رفعه أعضاء المنظومة من فيديو وصوت محفوظٌ هنا — ما يُرفع يبقى شاهداً.</p>
+      </div>
+    </section>
+
+    <section class="section media-section">
+      <div class="container">
+        <div class="toolbar">
+          <div class="media-filters" id="mediaFilters">
+            <button class="filter-btn active" data-filter="all">الكل</button>
+            <button class="filter-btn" data-filter="video">فيديو</button>
+            <button class="filter-btn" data-filter="audio">صوت</button>
+            <button class="filter-btn" data-filter="featured">★ مميز</button>
+          </div>
+          <label class="search-box search-box-sm">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="mediaSearch" placeholder="ابحث بعنوان الملف أو اسم العضو..." aria-label="بحث في الأرشيف" />
+          </label>
+          <a id="mediaUploadCta" class="btn-primary btn-sm hidden" href="dashboard.html?tab=upload">+ رفع ملف جديد</a>
+        </div>
+        <p class="toolbar-count" id="mediaCount"></p>
+
+        <div class="media-grid" id="mediaGrid"></div>
+        <div class="empty-state hidden" id="mediaEmpty">
+          <div class="empty-icon">◈</div>
+          <p id="mediaEmptyText">لا يوجد محتوى في الأرشيف بعد.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="js/crypto.js"></script>
+  <script src="js/emblems.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/page-media.js"></script>
+</body>
+</html>

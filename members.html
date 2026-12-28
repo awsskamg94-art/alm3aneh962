@@ -1,0 +1,62 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الأعضاء | ALM3ANEH 962</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="page">
+  <div class="bg-noise"></div>
+  <div class="bg-vignette"></div>
+  <div class="bg-embers" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+
+  <div id="siteHeader"></div>
+
+  <main class="page-enter">
+    <section class="subhero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="مسار التصفح">
+          <a href="index.html">الرئيسية</a><span class="bc-dot">◆</span><span>الأعضاء</span>
+        </nav>
+        <p class="section-index">02 / السجل</p>
+        <h1 class="subhero-title">أعضاء <span class="gold">المنظومة</span></h1>
+        <p class="subhero-desc">سجل الأعضاء الرسمي — اضغط على أي عضو لعرض سيرته الكاملة وما شاركه في الأرشيف.</p>
+      </div>
+    </section>
+
+    <section class="section members-section">
+      <div class="container">
+        <div class="toolbar">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" id="memberSearch" placeholder="ابحث بالاسم أو الرتبة أو السيرة..." aria-label="بحث في الأعضاء" />
+          </label>
+          <span class="toolbar-count" id="membersCount"></span>
+        </div>
+
+        <div class="members-grid" id="membersGrid"></div>
+        <div class="empty-state hidden" id="membersEmpty">
+          <div class="empty-icon">◈</div>
+          <p>لا يوجد عضو يطابق البحث.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="js/crypto.js"></script>
+  <script src="js/emblems.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/page-members.js"></script>
+</body>
+</html>
