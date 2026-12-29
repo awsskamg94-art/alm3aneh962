@@ -52,7 +52,9 @@ const SEED = [
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) throw new Error('لم يُعثر على js/firebase-config.js');
   const src = fs.readFileSync(CONFIG_PATH, 'utf8');
-  const m = src.match(/window\.ALM_FIREBASE_CONFIG\s*=\s*(\{[\s\S]*?\});/);
+  // تجاهل التعليقات (فيها مثال للتوضيح) حتى لا يُقرأ المثال بدل الإعدادات الحقيقية
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const m = code.match(/window\.ALM_FIREBASE_CONFIG\s*=\s*(\{[\s\S]*?\});/);
   if (!m) throw new Error('صيغة js/firebase-config.js غير متوقعة');
   const cfg = Function('"use strict"; return (' + m[1] + ');')();
   if (!cfg.apiKey || !cfg.projectId) throw new Error('املأ apiKey و projectId في js/firebase-config.js أولاً');
@@ -176,5 +178,5 @@ async function main() {
 
 main().catch(err => {
   console.error('\n✕ خطأ:', err && err.message ? err.message : err);
-  process.exit(1);
+  process.exitCode = 1;
 });
