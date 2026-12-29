@@ -87,7 +87,17 @@ powercfg /change hibernate-timeout-ac 0
 - **50,000 قراءة/يوم** — تشغيل ملف 20 ميجا ≈ 40 قراءة (والنسخة تُحفظ في كاش المتصفح فلا تتكرر على نفس الجهاز).
 - **20,000 كتابة/يوم** — رفع ملف 20 ميجا ≈ 41 كتابة.
 
-### خطوات التهيئة (مرة واحدة)
+### الحالة الحالية (مفعّل ✅)
+
+الوضع السحابي **مفعّل ويعمل الآن** على الموقع المنشور وعلى النسخة المحلية:
+- المشروع: `studio-9522973138-2ca17` (خطة Spark المجانية).
+- Cloud Firestore (قاعدة `(default)`) + Firebase Auth (Email/Password) + قواعد الأمان المنشورة.
+- الحسابات الأربعة الافتراضية مهيأة في Firebase Auth و Firestore (عبر `tools/firebase/seed.mjs`).
+- الإعدادات معبّأة في `js/firebase-config.js`، ونطاق GitHub Pages `awsskamg94-art.github.io` مضاف إلى Authorized domains.
+
+> ملاحظة: مشروع Firebase الجديد (المُنشأ عبر API) يتطلب تفعيل Authentication من واجهة Firebase Console مرة واحدة (زر Get started) لأن تهيئة Auth للخطة المجانية مقيّدة بواجهة الكونسول؛ لذلك استُخدم مشروع Firebase الموجود سابقاً في الحساب نفسه بعد دمج قواعدنا مع قواعده القديمة دون حذفها.
+
+### خطوات التهيئة (لأي مشروع جديد — مرة واحدة)
 
 1. أنشئ مشروع Firebase على خطة **Spark** (بدون بطاقة) وفعّل **Cloud Firestore** (Production mode).
 2. من **Authentication → Sign-in method** فعّل **Email/Password**.
