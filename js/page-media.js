@@ -4,7 +4,6 @@
   const S = window.ALM_STORE;
 
   const user = await ALM_LAYOUT.render('media');
-  const media = await S.getAllMedia();
   const grid = document.getElementById('mediaGrid');
   const empty = document.getElementById('mediaEmpty');
   const emptyText = document.getElementById('mediaEmptyText');
@@ -14,6 +13,7 @@
     document.getElementById('mediaUploadCta').classList.remove('hidden');
   }
 
+  let media = [];
   let filter = 'all';
   let query = '';
 
@@ -39,6 +39,11 @@
     }
   }
 
+  async function load() {
+    media = await S.getAllMedia();
+    apply();
+  }
+
   document.getElementById('mediaFilters').querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.getElementById('mediaFilters').querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -49,5 +54,13 @@
   });
   document.getElementById('mediaSearch').addEventListener('input', e => { query = e.target.value; apply(); });
 
-  apply();
+  await load();
+
+  /* تحديث لحظي: أي فيديو/صوت جديد أو تعديل يظهر فوراً لكل الزوار */
+  let timer = null;
+  S.onChange(kind => {
+    if (kind !== 'media' && kind !== 'accounts' && kind !== 'all' && kind !== 'auth') return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { load().catch(() => {}); }, 150);
+  });
 })();

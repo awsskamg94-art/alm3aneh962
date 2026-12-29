@@ -112,7 +112,7 @@ window.ALM_LAYOUT = (() => {
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async () => {
         if (user) await ALM_STORE.logAudit(user.name, 'logout', 'تسجيل الخروج من المنظومة');
-        ALM_STORE.logout();
+        await ALM_STORE.logout();
         window.location.href = 'index.html';
       });
     }

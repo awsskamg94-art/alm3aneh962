@@ -5,7 +5,7 @@
   const E = window.ALM_EMBLEMS;
   const esc = UI.esc;
 
-  const user = await ALM_LAYOUT.render('dashboard');
+  let user = await ALM_LAYOUT.render('dashboard');
   const root = document.getElementById('dashRoot');
 
   /* ---------- بوابة الدخول ---------- */
@@ -28,7 +28,8 @@
     { id: 'archive',  label: 'إدارة الأرشيف',          allowed: p => p.deleteMedia || p.featureMedia },
     { id: 'bios',     label: 'تعديل السير',            allowed: p => p.editBios },
     { id: 'accounts', label: 'الحسابات والصلاحيات',   allowed: p => p.manageAccounts || p.managePerms || p.deleteAccounts },
-    { id: 'audit',    label: 'سجل النشاطات',          allowed: p => p.viewAudit }
+    { id: 'audit',    label: 'سجل النشاطات',          allowed: p => p.viewAudit },
+    { id: 'writer',   label: 'الكاتبة العشوائية',     allowed: p => true }
   ];
   const allowedTabs = TABS.filter(t => t.allowed(user.perms));
 
@@ -208,6 +209,11 @@
             <div class="audit-list" id="auditList"></div>
           </div>
 
+          <!-- RANDOM WRITER -->
+          <div class="dash-pane" data-pane="randomWriter">
+            <!-- Content is injected dynamically by renderRandomWriter() -->
+          </div>
+
         </div>
       </div>
     </div>`;
@@ -215,6 +221,16 @@
   /* ---------- عناصر ---------- */
   const $ = id => document.getElementById(id);
   const dashboard = $('dashboard');
+  const MAX_UPLOAD_MB = Math.round(S.maxUploadBytes() / (1024 * 1024));
+  const UPLOAD_FILE_HINT = `فيديو (MP4, WebM) أو صوت (MP3, WAV, OGG) — حتى ${MAX_UPLOAD_MB} ميجابايت`;
+  if (S.isCloud()) {
+    const upDesc = document.querySelector('[data-pane="upload"] .pane-desc');
+    if (upDesc) upDesc.textContent = 'الملفات تُرفع إلى قاعدة البيانات السحابية وتظهر مباشرة لكل الزوار في الأرشيف.';
+    const hintEl = $('uploadFileName');
+    if (hintEl) hintEl.textContent = UPLOAD_FILE_HINT;
+    const auditDesc = document.querySelector('[data-pane="audit"] .pane-desc');
+    if (auditDesc) auditDesc.textContent = 'كل عملية تتم داخل المنظومة تُسجَّل هنا وتظهر مباشرة لبقية القادة.';
+  }
 
   /* ---------- شريط معلومات المستخدم ---------- */
   function renderUserBar() {
@@ -269,7 +285,7 @@
     if (!fileInput) return;
     fileInput.addEventListener('change', () => {
       const f = fileInput.files[0];
-      $('uploadFileName').textContent = f ? `${f.name} — ${UI.fmtSize(f.size)}` : 'فيديو (MP4, WebM) أو صوت (MP3, WAV, OGG) — حتى 100 ميجابايت';
+      $('uploadFileName').textContent = f ? `${f.name} — ${UI.fmtSize(f.size)}` : UPLOAD_FILE_HINT;
     });
     ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('dragover'); }));
     ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
@@ -285,8 +301,15 @@
       const isVideo = file.type.startsWith('video/');
       const isAudio = file.type.startsWith('audio/');
       if (!isVideo && !isAudio) return UI.showError($('uploadError'), 'يُسمح برفع ملفات الفيديو والصوت فقط.');
-      if (file.size > 100 * 1024 * 1024) return UI.showError($('uploadError'), 'حجم الملف يتجاوز 100 ميجابايت.');
+      const maxBytes = S.maxUploadBytes();
+      if (file.size > maxBytes) {
+        return UI.showError($('uploadError'), `حجم الملف يتجاوز الحد المسموح (${Math.round(maxBytes / (1024 * 1024))} ميجابايت).`);
+      }
       const title = $('mediaTitle').value.trim() || file.name.replace(/\.[^.]+$/, '');
+      const submitBtn = $('uploadForm').querySelector('button[type="submit"]');
+      if (submitBtn) { if (submitBtn.disabled) return; submitBtn.disabled = true; }
+      const clouds = S.isCloud();
+      if (clouds) UI.showOk($('uploadOk'), 'جارٍ رفع الملف إلى الخادم…');
       try {
         await S.addMedia({
           id: 'f_' + window.ALM_CRYPTO.randomHex(8),
@@ -298,16 +321,22 @@
           blob: file,
           featured: false,
           createdAt: Date.now()
+        }, (done, total) => {
+          if (clouds) UI.showOk($('uploadOk'), `جارٍ رفع الملف… ${Math.round((done / Math.max(1, total)) * 100)}%`);
         });
         $('uploadForm').reset();
-        $('uploadFileName').textContent = 'فيديو (MP4, WebM) أو صوت (MP3, WAV, OGG) — حتى 100 ميجابايت';
+        $('uploadFileName').textContent = UPLOAD_FILE_HINT;
+        UI.clearMsg($('uploadOk'));
         await reload();
         renderMyUploads();
         UI.showOk($('uploadOk'), 'تم نشر الملف في أرشيف المنظومة بنجاح.');
         UI.toast('تم رفع الملف بنجاح');
         await S.logAudit(user.name, 'upload', `${UI.typeLabel(isVideo ? 'video' : 'audio')}: ${title}`);
       } catch (err) {
-        UI.showError($('uploadError'), 'تعذّر حفظ الملف: ' + (err && err.message ? err.message : err));
+        UI.clearMsg($('uploadOk'));
+        UI.showError($('uploadError'), (clouds ? '' : 'تعذّر حفظ الملف: ') + (err && err.message ? err.message : err));
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
     });
   }
@@ -329,7 +358,7 @@
       if (user.perms.deleteMedia) btns.push(`<button class="btn-delete" data-del-media="${esc(m.id)}">حذف</button>`);
       return btns.join('');
     };
-    UI.renderMedia(grid, list, { actions });
+    UI.renderMedia(grid, list, { actions, sig: (user.perms.featureMedia ? 'f' : '') + (user.perms.deleteMedia ? 'd' : '') });
     $('archiveEmpty').classList.toggle('hidden', list.length > 0);
     $('archiveCount').textContent = `${list.length} من ${media.length} ملف`;
     if (!list.length) {
@@ -384,7 +413,11 @@
       const target = accounts.find(a => a.id === sel.value);
       if (!target) return;
       const newEmblem = $('bioEmblem').value;
-      await S.updateBio(target.id, { name, rank: $('bioRank').value.trim(), bio: $('bioText').value.trim(), emblem: newEmblem });
+      try {
+        await S.updateBio(target.id, { name, rank: $('bioRank').value.trim(), bio: $('bioText').value.trim(), emblem: newEmblem });
+      } catch (err) {
+        return UI.toast(err && err.message ? err.message : 'تعذّر حفظ السيرة');
+      }
       await reload();
       renderBioEditor();
       refreshNewEmblemOptions();
@@ -517,13 +550,134 @@
     if (!acc) return;
     const perms = { ...S.normalizePerms(acc.perms) };
     perms[key] = !perms[key];
-    const updated = await S.setPerms(id, perms);
+    let updated;
+    try {
+      updated = await S.setPerms(id, perms);
+    } catch (err) {
+      return UI.toast(err && err.message ? err.message : 'تعذّر تعديل الصلاحيات');
+    }
+    if (!updated) return;
     await reload();
     renderAccounts();
     UI.toast(`تم ${perms[key] ? 'منح' : 'سحب'} صلاحية «${S.PERMS[key]}» عن ${updated.name}`);
     await S.logAudit(user.name, 'set_perms', `الحساب: ${updated.username} — ${perms[key] ? 'منح' : 'سحب'} صلاحية: ${S.PERMS[key]}`);
   }
 
+  /* ================= RANDOM WRITER ================= */
+  function renderRandomWriter() {
+    const root = document.getElementById('dashRoot');
+    const writerEl = document.createElement('div');
+    writerEl.className = 'dash-pane';
+    writerEl.dataset.pane = 'randomWriter';
+    writerEl.innerHTML = `
+      <h3 class="pane-title">الكاتبة العشوائية // Random Writer</h3>
+      <p class="pane-desc">اكتب نصك وسيقوم باختيار سطور عشوائية وكتابتها بسرعة محددة</p>
+      <div class="writer-controls">
+        <div class="field">
+          <span class="field-label">النص المدخل</span>
+          <textarea id="writerText" rows="4" placeholder="اكتب النص هنا ..."></textarea>
+        </div>
+        <div class="field">
+          <span class="field-label">سرعة الكتابة (WPM)</span>
+          <input type="number" id="writerSpeed" min="10" max="300" value="100" step="10" />
+          <span class="hint">كلمة في الدقيقة (Word Per Minute)</span>
+        </div>
+        <div class="field">
+          <span class="field-label">خيارات التنسيق (Taswir)</span>
+          <div class="perm-check">
+            <input type="checkbox" id="writerBold" checked />
+            <label for="writerBold">تعريضbold</label>
+          </div>
+          <div class="perm-check">
+            <input type="checkbox" id="writerItalic" />
+            <label for="writerItalic"> 기울ic</label>
+          </div>
+          <div class="perm-check">
+            <input type="checkbox" id="writerCode" />
+            <label for="writerCode">كود (Code)</label>
+          </div>
+        </div>
+      </div>
+      <div class="writer-output" id="writerOutput">
+        <p class="pane-desc">سيظهر النص المكتوب هنا</p>
+      </div>
+      <div class="writer-actions" style="margin-top: 1rem;">
+        <button class="btn-primary" id="startWriterBtn">ابتدا الكتابة العشوائية</button>
+        <button class="btn-ghost" id="clearWriterBtn">مسح</button>
+      </div>
+    `;
+    root.insertBefore(writerEl, root.lastElementChild);
+    
+    const txt = $('writerText');
+    const speed = $('writerSpeed');
+    const output = $('writerOutput');
+    const startBtn = $('startWriterBtn');
+    const clearBtn = $('clearWriterBtn');
+    const boldChk = document.getElementById('writerBold');
+    const italicChk = document.getElementById('writerItalic');
+    const codeChk = document.getElementById('writerCode');
+    
+    function applyTaswir(text) {
+      let result = text;
+      if (boldChk.checked) result = '**' + result + '**';
+      if (italicChk.checked) result = '*' + result + '*';
+      if (codeChk.checked) result = '`' + result + '`';
+      return result;
+    }
+    
+    function getRandomLines(text, count) {
+      if (!text) return [];
+      const lines = text.split('\n').filter(l => l.trim().length > 0);
+      if (lines.length === 0) return [];
+      const result = [];
+      while (result.length < count && result.length < lines.length) {
+        const idx = Math.floor(Math.random() * lines.length);
+        if (!result.includes(lines[idx])) {
+          result.push(lines[idx]);
+        }
+      }
+      return result;
+    }
+    
+    function writeLines(lines, wpm) {
+      const container = document.createElement('div');
+      container.className = 'writer-result';
+      let i = 0;
+      
+      // Calculate delay per line in milliseconds
+      const delay = 60000 / Math.max(1, wpm) / Math.max(1, lines.length);
+      
+      const interval = setInterval(() => {
+        if (i >= lines.length) {
+          clearInterval(interval);
+          UI.toast('انتهت الكتابة!');
+          return;
+        }
+        const line = lines[i];
+        const displayed = applyTaswir(line);
+        container.innerHTML += `<div>${esc(displayed)}</div>`;
+        i++;
+      }, delay);
+      
+      output.innerHTML = '';
+      output.appendChild(container);
+    }
+    
+    startBtn.addEventListener('click', () => {
+      const text = txt.value.trim();
+      const wpm = parseInt(speed.value) || 100;
+      const count = Math.min(5, Math.max(1, Math.floor(wpm / 20)));
+      const lines = getRandomLines(text, count);
+      if (!lines.length) return UI.showError(output, 'لا يوجد نص صالح للكتابة');
+      writeLines(lines, wpm);
+    });
+    
+    clearBtn.addEventListener('click', () => {
+      txt.value = '';
+      output.innerHTML = '<p class="pane-desc">سيظهر النص المكتوب هنا</p>';
+    });
+  }
+  
   /* ================= AUDIT ================= */
   async function renderAudit() {
     const wrap = $('auditList');
@@ -566,7 +720,11 @@
         const rec = media.find(m => m.id === id);
         if (!rec) return;
         const next = !rec.featured;
-        await S.updateMedia(id, { featured: next });
+        try {
+          await S.updateMedia(id, { featured: next });
+        } catch (err) {
+          return UI.toast(err && err.message ? err.message : 'تعذّر تنفيذ العملية');
+        }
         await reload();
         renderArchive();
         renderMyUploads();
@@ -582,7 +740,11 @@
         const canDelete = user.perms.deleteMedia || (rec.memberId === user.id && user.perms.upload);
         if (!canDelete) return UI.toast('لا تملك صلاحية حذف هذا الملف');
         if (!confirm(`حذف «${rec.title}» نهائياً من الأرشيف؟`)) return;
-        await S.deleteMedia(id);
+        try {
+          await S.deleteMedia(id);
+        } catch (err) {
+          return UI.toast(err && err.message ? err.message : 'تعذّر حذف الملف');
+        }
         await reload();
         renderArchive();
         renderMyUploads();
@@ -604,7 +766,13 @@
         const acc = accounts.find(a => a.id === id);
         if (!acc) return;
         if (!confirm(`حذف حساب «${acc.name}» (${acc.username}) نهائياً؟`)) return;
-        if (S.deleteAccount(id)) {
+        let deleted = false;
+        try {
+          deleted = await S.deleteAccount(id);
+        } catch (err) {
+          return UI.toast(err && err.message ? err.message : 'تعذّر حذف الحساب');
+        }
+        if (deleted) {
           await reload();
           renderAccounts();
           refreshNewEmblemOptions();
@@ -623,9 +791,45 @@
     media = await S.getAllMedia();
   }
 
+  /* ---------- التحديث اللحظي (الوضع السحابي): كل تغيير من أي عضو يظهر هنا فوراً ---------- */
+  function startLiveSync() {
+    if (!S.isCloud()) return;
+    let permSig = JSON.stringify(S.normalizePerms(user.perms));
+    let timer = null;
+    S.onChange(kind => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const fresh = await S.currentUser();
+          if (!fresh) { window.location.reload(); return; } // حُذف الحساب أو انتهت الجلسة
+          const sig = JSON.stringify(S.normalizePerms(fresh.perms));
+          if (sig !== permSig) { window.location.reload(); return; } // تغيّرت صلاحياتي → أعد بناء اللوحة
+          user = fresh;
+          await reload();
+          renderUserBar();
+          if (activeTab === 'upload') {
+            renderMyUploads();
+          } else if (activeTab === 'archive') {
+            renderArchive();
+          } else if (activeTab === 'bios') {
+            const editor = document.querySelector('.bio-editor');
+            if (kind === 'accounts' && !(editor && editor.contains(document.activeElement))) renderBioEditor();
+          } else if (activeTab === 'accounts') {
+            renderAccounts();
+            refreshNewEmblemOptions();
+          } else if (activeTab === 'audit' && kind === 'audit') {
+            renderAudit();
+          }
+        } catch (e) { /* تجاهل أخطاء الشبكة العابرة */ }
+      }, 160);
+    });
+  }
+
   /* ---------- تشغيل ---------- */
   renderUserBar();
   await reload();
+  renderRandomWriter();
   bindGlobal();
   switchTab(activeTab);
+  startLiveSync();
 })();

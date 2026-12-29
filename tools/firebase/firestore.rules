@@ -1,0 +1,140 @@
+rules_version = '2';
+
+// ============================================================================
+// منظومة المعانيه — ALM3ANEH 962
+// قواعد أمان Cloud Firestore (النسخة النهائية) — الصقها في:
+// Firebase Console → Firestore Database → Rules → Publish
+//
+// • القراءة العامة: الحسابات (بدون كلمات مرور) والوسائط — ليعمل الموقع لكل الزوار.
+// • الكتابة: تتطلب تسجيل دخول عبر Firebase Auth + صلاحية محددة في حساب العضو.
+// • كلمات المرور لا تُخزَّن هنا أبداً — Firebase Auth يتولاها.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myAccountPath() {
+      return /databases/$(database)/documents/accounts/$(request.auth.uid);
+    }
+
+    function accountExists() {
+      return signedIn() && exists(myAccountPath());
+    }
+
+    function myAccount() {
+      return get(myAccountPath()).data;
+    }
+
+    function hasPerm(p) {
+      return accountExists() && myAccount().perms.get(p, false) == true;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // الحسابات الافتراضية الأربعة فقط يمكنها إنشاء مستند حسابها مرة واحدة أثناء التهيئة الأولى
+    function isSeedEmail() {
+      return signedIn() && request.auth.token.email in [
+        'ragnar_boss@alm3aneh962.app',
+        'kasra_anid@alm3aneh962.app',
+        'kand@alm3aneh962.app',
+        'rolo@alm3aneh962.app'
+      ];
+    }
+
+    function permKeys() {
+      return ['upload', 'deleteMedia', 'featureMedia', 'editBios', 'manageAccounts', 'managePerms', 'deleteAccounts', 'viewAudit'];
+    }
+
+    function validAccountData(d) {
+      return d.keys().hasOnly(['emblem', 'userHash', 'userEnc', 'nameEnc', 'rankEnc', 'bioEnc', 'perms', 'createdAt', 'updatedAt'])
+        && d.perms.keys().hasOnly(permKeys())
+        && d.perms.keys().hasAll(permKeys());
+    }
+
+    // ---------------------------------------------------------------- الحسابات
+    match /accounts/{uid} {
+      allow read: if true;
+
+      allow create: if validAccountData(request.resource.data) && (
+        (signedIn() && request.auth.uid == uid && isSeedEmail())
+        || hasPerm('manageAccounts')
+      );
+
+      allow update: if (
+        // تعديل الصلاحيات (لا يمكن تعديل صلاحيات النفس)
+        hasPerm('managePerms') && request.auth.uid != uid
+        && changedKeys().hasOnly(['perms', 'updatedAt'])
+        && request.resource.data.perms.keys().hasOnly(permKeys())
+        && request.resource.data.perms.keys().hasAll(permKeys())
+      ) || (
+        // تعديل السير (الاسم/الرتبة/السيرة/الشعار)
+        hasPerm('editBios')
+        && changedKeys().hasOnly(['nameEnc', 'rankEnc', 'bioEnc', 'emblem', 'updatedAt'])
+      );
+
+      allow delete: if hasPerm('deleteAccounts') && request.auth.uid != uid;
+    }
+
+    // ---------------------------------------------------------------- الأرشيف
+    match /media/{mediaId} {
+      allow read: if true;
+
+      allow create: if hasPerm('upload')
+        && request.resource.data.keys().hasOnly(['title', 'type', 'mime', 'size', 'memberId', 'featured', 'createdAt', 'updatedAt', 'chunkCount', 'chunkBytes'])
+        && request.resource.data.memberId == request.auth.uid
+        && request.resource.data.featured == false
+        && request.resource.data.size is int
+        && request.resource.data.size > 0
+        && request.resource.data.size <= 20971520
+        && request.resource.data.chunkCount is int
+        && request.resource.data.chunkCount >= 1
+        && request.resource.data.chunkCount <= 40
+        && request.resource.data.type in ['video', 'audio'];
+
+      allow update: if (
+        hasPerm('featureMedia') && changedKeys().hasOnly(['featured', 'updatedAt'])
+      ) || (
+        hasPerm('upload') && resource.data.memberId == request.auth.uid
+        && changedKeys().hasOnly(['title', 'updatedAt'])
+      );
+
+      allow delete: if hasPerm('deleteMedia')
+        || (hasPerm('upload') && resource.data.memberId == request.auth.uid);
+
+      // مقاطع الملف (كل مقطع ≤ 512 كيلوبايت خام → Base64 أقل من 800 ألف حرف)
+      match /chunks/{chunkId} {
+        allow read: if true;
+
+        allow create, update: if hasPerm('upload')
+          && request.resource.data.keys().hasOnly(['i', 'data', 'size'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 800000
+          && request.resource.data.size is int
+          && request.resource.data.size <= 524288;
+
+        allow delete: if hasPerm('deleteMedia')
+          || (hasPerm('upload') && get(/databases/$(database)/documents/media/$(mediaId)).data.memberId == request.auth.uid);
+      }
+    }
+
+    // ---------------------------------------------------------------- سجل النشاطات
+    match /audit/{entryId} {
+      allow read: if hasPerm('viewAudit');
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ts', 'action', 'actorEnc', 'detailEnc', 'actorUid'])
+        && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // كل ما عدا ذلك ممنوع
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

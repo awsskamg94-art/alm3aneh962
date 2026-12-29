@@ -21,7 +21,7 @@
       </div>`;
     document.getElementById('gateLogout').addEventListener('click', async () => {
       await S.logAudit(user.name, 'logout', 'تسجيل الخروج من المنظومة');
-      S.logout();
+      await S.logout();
       location.reload();
     });
     return;
@@ -42,10 +42,15 @@
     const password = document.getElementById('loginPassword').value;
     submitBtn.disabled = true;
 
-    const acc = await S.login(username, password);
+    let acc = null, loginErr = null;
+    try {
+      acc = await S.login(username, password);
+    } catch (err) { loginErr = err; }
     if (!acc) {
       await S.logAudit(username || 'غير معروف', 'login_failed', 'محاولة دخول فاشلة باسم: ' + (username || '—'));
-      UI.showError(errorEl, 'بيانات الدخول غير صحيحة. تحقّق من اسم الحساب وكلمة المرور.');
+      UI.showError(errorEl, loginErr
+        ? (loginErr.message || 'تعذّر تسجيل الدخول. حاول مرة أخرى.')
+        : 'بيانات الدخول غير صحيحة. تحقّق من اسم الحساب وكلمة المرور.');
       shell.classList.remove('shake');
       void shell.offsetWidth;
       shell.classList.add('shake');
