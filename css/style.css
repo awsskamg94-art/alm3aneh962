@@ -804,3 +804,35 @@ button.btn-ghost { background: transparent; cursor: pointer; }
   .member-avatar { width: 60px; height: 60px; }
   .profile-avatar { width: 92px; height: 92px; }
 }
+
+/* ============ HERO EMBLEM 3D (الشعار ثلاثي الأبعاد) ============ */
+.hero-emblem-3d {
+  width: 272px; height: 272px;
+  cursor: grab; touch-action: pan-y;
+  -webkit-user-select: none; user-select: none;
+}
+.hero-emblem-3d:active { cursor: grabbing; }
+.emblem-glow {
+  position: absolute; inset: -16%; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgba(215,164,74,.30) 0%, rgba(215,164,74,.12) 38%, rgba(215,164,74,0) 68%);
+  filter: blur(6px);
+  animation: emblemGlowPulse 5.5s ease-in-out infinite alternate;
+}
+@keyframes emblemGlowPulse { from { opacity: .65; transform: scale(.95); } to { opacity: 1; transform: scale(1.05); } }
+.emblem-canvas {
+  position: relative; z-index: 1; display: block; width: 100%; height: 100%;
+  opacity: 0; transition: opacity .9s var(--ease);
+}
+.hero-emblem-3d.webgl-ready .emblem-canvas { opacity: 1; }
+.emblem-fallback {
+  position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; transform: translate(-50%, -50%);
+  display: grid; place-items: center; z-index: 1;
+}
+.hero-emblem-3d.webgl-ready .emblem-fallback { display: none; }
+@media (max-width: 600px) {
+  .hero-emblem-3d { width: 230px; height: 230px; }
+  .emblem-fallback { width: 185px; height: 185px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .emblem-glow { animation: none; }
+}
